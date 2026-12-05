@@ -43,7 +43,7 @@ CI (`.github/workflows/ci.yml`) runs exactly those checks plus `vite build` on p
 - `APP_PASSWORD` (Bearer token) protects every `/api` route except `/health`; empty = disabled locally. The client shows a password dialog on any 401.
 - `question_type` is always derived from `correct_answers.length`; never trust it from input.
 - Saving a quiz replaces all its questions (new ids each save).
-- Flashcard generation reads only the first 12,000 characters of a document; quiz generation 300,000.
+- Flashcard generation splits a document into ~12,000-character pieces at line breaks (max 20 per file), runs at most 3 AI calls at once and dedupes words; quiz generation sends one piece of up to 300,000 characters (splitting could separate a question from its answers).
 - Flashcard drag-and-drop order in the card manager is local only (not persisted).
 - shadcn files were adjusted: larger button/input sizes, `cn` imported from `@/lib/utils`. Re-adding a component with `--overwrite` loses that.
 - Quiz study keeps checked answers per question (`features/quizzes/use-quiz-session.ts`); going back must not force re-answering.
@@ -51,5 +51,4 @@ CI (`.github/workflows/ci.yml`) runs exactly those checks plus `vite build` on p
 ## Planned next
 
 1. Spaced repetition (FSRS or SM-2) + persisted study progress, "due today" on the dashboard, quiz review-wrong-only and shuffling.
-2. Chunk long documents for AI generation instead of truncating.
-3. Merge the two "create from document" flows (deck and quiz).
+2. Merge the two "create from document" flows (deck and quiz).

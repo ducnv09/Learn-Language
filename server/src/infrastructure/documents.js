@@ -223,7 +223,30 @@ async function extractTextFromFile(filePath, mimeType) {
   return cleanText(await rawText(filePath, mimeType)).slice(0, MAX_TEXT_CHARS);
 }
 
-/** Cut text to what one AI request may use. */
-const truncateForAi = (text, maxChars) => (text.length > maxChars ? `${text.slice(0, maxChars)}\n\n[... truncated]` : text);
+/**
+ * Split text into pieces of at most `size` characters, cutting at line breaks so a sentence
+ * or a table row is never split (a single line longer than `size` is cut by length).
+ */
+function chunkText(text, size) {
+  const chunks = [];
+  let current = '';
+  for (const line of text.split('\n')) {
+    if (current && current.length + 1 + line.length > size) {
+      chunks.push(current);
+      current = '';
+    }
+    for (let rest = line; rest.length > 0 || !current; ) {
+      const room = size - (current ? current.length + 1 : 0);
+      const piece = rest.slice(0, room);
+      current = current ? `${current}\n${piece}` : piece;
+      rest = rest.slice(piece.length);
+      if (!rest.length) break;
+      chunks.push(current);
+      current = '';
+    }
+  }
+  if (current.trim()) chunks.push(current);
+  return chunks;
+}
 
-module.exports = { SUPPORTED_TYPES, isImage, extractTextFromFile, truncateForAi, _internals: { streamText, rtfToText, cleanText } };
+module.exports = { SUPPORTED_TYPES, isImage, extractTextFromFile, chunkText, _internals: { streamText, rtfToText, cleanText } };
