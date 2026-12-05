@@ -60,3 +60,9 @@ CREATE TABLE IF NOT EXISTS questions (
   question_type VARCHAR(50) NOT NULL,
   created_at TIMESTAMP DEFAULT NOW()
 );
+
+-- Foreign-key lookups used by every list/detail query
+CREATE INDEX IF NOT EXISTS idx_flashcards_deck_id ON flashcards(deck_id);
+CREATE INDEX IF NOT EXISTS idx_exercises_flashcard_id ON exercises(flashcard_id);
+CREATE INDEX IF NOT EXISTS idx_questions_quiz_bank_id ON questions(quiz_bank_id);
+CREATE INDEX IF NOT EXISTS idx_uploaded_files_deck_id ON uploaded_files(deck_id);

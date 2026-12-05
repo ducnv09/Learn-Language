@@ -1,0 +1,87 @@
+const { transaction } = require('../../core/db');
+const { HttpError } = require('../../core/errors');
+const { isImage, extractText } = require('../../infrastructure/documents');
+const uploadService = require('../uploads/upload.service');
+const deckRepository = require('../decks/deck.repository');
+const flashcardRepository = require('../flashcards/flashcard.repository');
+const exerciseRepository = require('../exercises/exercise.repository');
+const quizService = require('../quizzes/quiz.service');
+const ai = require('./generation.ai');
+
+const today = () => new Date().toLocaleDateString('vi-VN');
+const sourceNote = (files) => `Auto-generated from: ${files.map((f) => f.original_name).join(', ')}`;
+
+/**
+ * Run `generate({ text } | { image })` on every file in parallel and merge the results.
+ * Files that fail are marked as errors and skipped, so one bad file does not sink the batch.
+ */
+async function generateFromFiles(files, maxChars, generate) {
+  const results = await Promise.allSettled(
+    files.map(async (file) => {
+      const buffer = await uploadService.readContent(file);
+      const input = isImage(file.file_type)
+        ? { image: { buffer, mimeType: file.file_type } }
+        : { text: await extractText(buffer, file.file_type, maxChars) };
+      return generate(input);
+    }),
+  );
+
+  const ok = [];
+  const failed = [];
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled') return ok.push(files[i].id);
+    failed.push(files[i].id);
+    console.error(`❌ Could not process ${files[i].original_name}:`, r.reason?.message);
+  });
+  await Promise.all([uploadService.markProcessed(ok), uploadService.markFailed(failed)]);
+
+  return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+}
+
+/** Exercises are a bonus: failures are logged and the deck is kept. */
+async function addExercises(cards) {
+  try {
+    const cardByWord = new Map(cards.map((c) => [c.word.toLowerCase(), c]));
+    const exercises = (await ai.generateExercises(cards.slice(0, 20)))
+      .filter((ex) => cardByWord.has(ex.word.toLowerCase()))
+      .map((ex) => ({ ...ex, flashcard_id: cardByWord.get(ex.word.toLowerCase()).id }));
+    await exerciseRepository.createMany(exercises);
+    return exercises.length;
+  } catch (err) {
+    console.error('Exercise generation failed (non-fatal):', err.message);
+    return 0;
+  }
+}
+
+const generationService = {
+  /** Uploaded files → a new deck of flashcards (+ AI exercises). */
+  async generateDeck({ file_ids, deck_name }) {
+    const files = await uploadService.findMany(file_ids);
+    const cards = await generateFromFiles(files, 12_000, ai.generateFlashcards);
+    if (!cards.length) throw new HttpError(422, 'Could not extract any vocabulary from files');
+
+    const { deck, savedCards } = await transaction(async (db) => {
+      const deck = await deckRepository.create({ name: deck_name || `Imported ${today()}`, description: sourceNote(files) }, db);
+      await uploadService.linkToDeck(files.map((f) => f.id), deck.id, db);
+      return { deck, savedCards: await flashcardRepository.createMany(deck.id, cards, db) };
+    });
+
+    const exercisesCount = await addExercises(savedCards);
+    return { deck, flashcards_count: savedCards.length, exercises_count: exercisesCount };
+  },
+
+  /** Uploaded files → a new quiz bank of multiple-choice questions. */
+  async generateQuiz({ file_ids, title }) {
+    const files = await uploadService.findMany(file_ids);
+    const questions = await generateFromFiles(files, 300_000, ai.generateQuizQuestions);
+    if (!questions.length) throw new HttpError(422, 'Could not extract any quiz questions from files');
+
+    const quizBank = await quizService.createWithQuestions(
+      { title: title || `Quiz Bank ${today()}`, description: sourceNote(files) },
+      questions,
+    );
+    return { quizBank, questions_count: questions.length };
+  },
+};
+
+module.exports = generationService;
