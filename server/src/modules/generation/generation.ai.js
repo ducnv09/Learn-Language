@@ -1,12 +1,17 @@
 const { z } = require('zod');
 const { generateJsonArray } = require('../../infrastructure/ai/gemini.client');
+const { log } = require('../../core/logger');
 const prompts = require('./generation.prompts');
 
 // The model's output is untrusted: keep only items that match the expected shape.
-const keepValid = (schema, items) => items.flatMap((item) => {
-  const result = schema.safeParse(item);
-  return result.success ? [result.data] : [];
-});
+const keepValid = (schema, items) => {
+  const valid = items.flatMap((item) => {
+    const result = schema.safeParse(item);
+    return result.success ? [result.data] : [];
+  });
+  if (valid.length < items.length) log('AI items dropped as malformed', { kept: valid.length, dropped: items.length - valid.length });
+  return valid;
+};
 
 const optionalText = z.string().nullish().transform((v) => v ?? '');
 

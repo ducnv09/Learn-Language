@@ -1,10 +1,10 @@
 const JSON_ONLY = 'IMPORTANT: Return ONLY a valid JSON array. No markdown, no explanation, no code blocks.';
 
 const FLASHCARD_RULES = `STRICT RULES:
-1. Extract EVERY word/phrase — do NOT skip, filter, or summarize. If there are 30 items, return exactly 30.
-2. Keep the EXACT SAME ORDER as they appear (top to bottom, left to right).
+1. If the content is a vocabulary list or table (e.g. columns like No., Word, Meaning), extract EVERY item — do NOT skip any — in the EXACT SAME ORDER, one flashcard per row.
+2. Otherwise (an article, exam, slides, manual…), extract only the words and phrases worth studying: domain terms, advanced or less common vocabulary, useful collocations. Skip basic words (e.g. "which", "two", "the", "use"), names, numbers and code. Return at most 80 items, most useful first, without duplicates.
 3. If Vietnamese translations or meanings are already present, USE THEM in the "translation" field — do not make up new ones.
-4. If the content is a table (with columns like No., Word, Meaning), extract each row as one flashcard.
+4. All values are JSON strings (wrap IPA in quotes too).
 
 For each item, provide:
 - word: the English word or phrase (exactly as written)
@@ -33,8 +33,8 @@ Example:
 
 const flashcards = ({ text, image }) =>
   image
-    ? `You are a vocabulary extraction engine. Look at this image carefully and extract EVERY SINGLE English word or phrase into flashcards.\n\n${FLASHCARD_RULES}`
-    : `You are a vocabulary extraction engine. Extract EVERY SINGLE English word or phrase from the text below and convert each into a flashcard.\n\n${FLASHCARD_RULES}\n\nText to extract from:\n${text}`;
+    ? `You are a vocabulary extraction engine. Look at this image carefully and turn its English vocabulary into flashcards.\n\n${FLASHCARD_RULES}`
+    : `You are a vocabulary extraction engine. Turn the English vocabulary in the text below into flashcards.\n\n${FLASHCARD_RULES}\n\nText to extract from:\n${text}`;
 
 const exercises = (cards) => `You are an English language exercise creator. Create practice exercises for these vocabulary words:
 

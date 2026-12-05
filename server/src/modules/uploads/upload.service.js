@@ -2,6 +2,7 @@ const fs = require('fs');
 const { badRequest, notFound, HttpError } = require('../../core/errors');
 const { isImage, extractTextFromFile } = require('../../infrastructure/documents');
 const uploadRepository = require('./upload.repository');
+const { log, memory } = require('../../core/logger');
 
 // Gemini accepts inline images up to about 20MB per request.
 const MAX_IMAGE_MB = 20;
@@ -17,7 +18,16 @@ async function prepare(file) {
     if (file.size > MAX_IMAGE_MB * 1024 * 1024) throw new HttpError(413, `"${name}": images can be at most ${MAX_IMAGE_MB}MB`);
     return { original_name: name, file_type: file.mimetype, file_size: file.size, content: await fs.promises.readFile(file.path) };
   }
+  const started = Date.now();
   const text = await extractTextFromFile(file.path, file.mimetype);
+  log('Extracted text', {
+    file: name,
+    sizeMB: (file.size / 1048576).toFixed(1),
+    chars: text.length,
+    ms: Date.now() - started,
+    mem: memory(),
+    preview: text.slice(0, 160).replace(/\s+/g, ' '),
+  });
   if (!text.trim()) throw badRequest(`"${name}": no readable text found`);
   return { original_name: name, file_type: file.mimetype, file_size: file.size, text_content: text };
 }

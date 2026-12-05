@@ -7,6 +7,7 @@ const flashcardRepository = require('../flashcards/flashcard.repository');
 const exerciseRepository = require('../exercises/exercise.repository');
 const quizService = require('../quizzes/quiz.service');
 const ai = require('./generation.ai');
+const { log } = require('../../core/logger');
 
 const today = () => new Date().toLocaleDateString('vi-VN');
 const sourceNote = (files) => `Auto-generated from: ${files.map((f) => f.original_name).join(', ')}`;
@@ -22,7 +23,10 @@ async function generateFromFiles(files, maxChars, generate) {
       const input = isImage(file.file_type)
         ? { image: { buffer: content, mimeType: file.file_type } }
         : { text: truncateForAi(text, maxChars) };
-      return generate(input);
+      log('Generating from file', { file: file.original_name, storedChars: text?.length ?? 0, sentChars: input.text?.length ?? 0 });
+      const items = await generate(input);
+      log('Generated from file', { file: file.original_name, items: items.length });
+      return items;
     }),
   );
 
@@ -31,7 +35,7 @@ async function generateFromFiles(files, maxChars, generate) {
   results.forEach((r, i) => {
     if (r.status === 'fulfilled') return ok.push(files[i].id);
     failed.push(files[i].id);
-    console.error(`❌ Could not process ${files[i].original_name}:`, r.reason?.message);
+    log('❌ Could not process file', { file: files[i].original_name, error: r.reason?.message });
   });
   await Promise.all([uploadService.markProcessed(ok), uploadService.markFailed(failed)]);
 
@@ -48,7 +52,7 @@ async function addExercises(cards) {
     await exerciseRepository.createMany(exercises);
     return exercises.length;
   } catch (err) {
-    console.error('Exercise generation failed (non-fatal):', err.message);
+    log('Exercise generation failed (non-fatal)', { error: err.message });
     return 0;
   }
 }

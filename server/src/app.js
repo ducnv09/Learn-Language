@@ -3,6 +3,7 @@ const cors = require('cors');
 const compression = require('compression');
 const { corsOrigins } = require('./config/env');
 const routes = require('./routes');
+const { requestLogger } = require('./core/logger');
 const { requirePassword } = require('./core/middleware/require-password');
 const { errorHandler, notFoundHandler } = require('./core/middleware/error-handler');
 
@@ -10,8 +11,9 @@ const { errorHandler, notFoundHandler } = require('./core/middleware/error-handl
 // so controllers and services just `throw` (HttpError for 4xx).
 const app = express();
 
+app.use(requestLogger);
 app.use(compression());
-app.use(cors(corsOrigins.length ? { origin: corsOrigins } : undefined));
+app.use(cors({ ...(corsOrigins.length && { origin: corsOrigins }), exposedHeaders: ['X-Request-Id'] }));
 app.use(express.json({ limit: '5mb' }));
 
 // Health stays public so the host can check the service is up.

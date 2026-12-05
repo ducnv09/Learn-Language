@@ -60,8 +60,11 @@ async function request<T>(method: string, path: string, body?: unknown, { timeou
       throw new ApiError('Cần nhập mật khẩu.', 401)
     }
     if (!res.ok) {
-      const message = (data as { error?: string } | null)?.error ?? `Lỗi ${res.status}`
-      throw new ApiError(message, res.status)
+      const body = data as { error?: string; requestId?: string } | null
+      const message = body?.error ?? `Lỗi ${res.status}`
+      // The id finds this request's lines in the server logs (Render → Logs → search).
+      const requestId = body?.requestId ?? res.headers.get('X-Request-Id')
+      throw new ApiError(requestId ? `${message} (mã: ${requestId})` : message, res.status)
     }
     return data as T
   } catch (err) {

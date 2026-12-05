@@ -36,6 +36,15 @@ async function fileHead(filePath, length = 5) {
   }
 }
 
+const isHexCode = (c) => (c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102);
+
+/** Index where the run of hex digits at the end of `text` starts (text.length if none). */
+function hexRunStart(text) {
+  let i = text.length;
+  while (i > 0 && isHexCode(text.charCodeAt(i - 1))) i -= 1;
+  return i;
+}
+
 /**
  * Read a large text/RTF file in chunks without loading it whole. Runs of 100+ hex digits
  * (images embedded in RTF, usually most of the file's size) are dropped on the way.
@@ -54,10 +63,12 @@ async function streamText(filePath, encoding) {
 
     // Look at the trailing hex run before dropping long runs, or a run cut by the chunk
     // boundary would be removed here and its continuation leak in from the next chunk.
-    const tail = text.match(/[0-9a-fA-F]+$/)?.[0] ?? '';
-    inHexRun = tail.length >= 100;
-    if (tail && !inHexRun) carry = tail;
-    text = text.slice(0, text.length - tail.length).replace(/[0-9a-fA-F]{100,}/g, '');
+    // (Scanned by hand: /[0-9a-f]+$/ retries from every position and is quadratic on hex data.)
+    const tailStart = hexRunStart(text);
+    const tailLength = text.length - tailStart;
+    inHexRun = tailLength >= 100;
+    if (tailLength && !inHexRun) carry = text.slice(tailStart);
+    text = text.slice(0, tailStart).replace(/[0-9a-fA-F]{100,}/g, '');
 
     parts.push(text);
     collected += text.length;
@@ -215,4 +226,4 @@ async function extractTextFromFile(filePath, mimeType) {
 /** Cut text to what one AI request may use. */
 const truncateForAi = (text, maxChars) => (text.length > maxChars ? `${text.slice(0, maxChars)}\n\n[... truncated]` : text);
 
-module.exports = { SUPPORTED_TYPES, isImage, extractTextFromFile, truncateForAi };
+module.exports = { SUPPORTED_TYPES, isImage, extractTextFromFile, truncateForAi, _internals: { streamText, rtfToText, cleanText } };

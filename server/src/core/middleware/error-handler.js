@@ -1,4 +1,5 @@
 const { HttpError } = require('../errors');
+const { log, currentRequestId } = require('../logger');
 
 const notFoundHandler = (req, res) => res.status(404).json({ error: 'Not found' });
 
@@ -8,11 +9,13 @@ function errorHandler(err, req, res, next) {
   if (err.type === 'entity.parse.failed') err = new HttpError(400, 'Malformed JSON body');
 
   const status = err.status || 500;
-  if (status >= 500) console.error(`❌ ${req.method} ${req.originalUrl}:`, err);
+  if (status >= 500) console.error(`[req ${currentRequestId()}] ❌ ${req.method} ${req.originalUrl}:`, err);
+  else log(`⚠️ ${status} ${err.message}`, err.details ? { details: JSON.stringify(err.details) } : {});
 
   res.status(status).json({
     error: err instanceof HttpError ? err.message : 'Internal server error',
     ...(err.details && { details: err.details }),
+    requestId: currentRequestId(),
   });
 }
 
