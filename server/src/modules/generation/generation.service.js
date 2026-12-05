@@ -15,8 +15,9 @@ const sourceNote = (files) => `Auto-generated from: ${files.map((f) => f.origina
 /**
  * Run `generate({ text } | { image })` on every file in parallel and merge the results.
  * Files that fail are marked as errors and skipped, so one bad file does not sink the batch.
+ * When nothing at all comes out, throws 422 naming each file and why (shown to the user).
  */
-async function generateFromFiles(files, maxChars, generate) {
+async function generateFromFiles(files, maxChars, generate, nothingFound) {
   const results = await Promise.allSettled(
     files.map(async (file) => {
       const { content, text } = await uploadService.readContent(file);
@@ -32,14 +33,23 @@ async function generateFromFiles(files, maxChars, generate) {
 
   const ok = [];
   const failed = [];
+  const reasons = [];
   results.forEach((r, i) => {
-    if (r.status === 'fulfilled') return ok.push(files[i].id);
+    const name = files[i].original_name;
+    if (r.status === 'fulfilled') {
+      ok.push(files[i].id);
+      if (!r.value.length) reasons.push(`${name}: the AI found nothing to extract`);
+      return;
+    }
     failed.push(files[i].id);
-    log('❌ Could not process file', { file: files[i].original_name, error: r.reason?.message });
+    reasons.push(`${name}: ${r.reason?.message}`);
+    log('❌ Could not process file', { file: name, error: r.reason?.message });
   });
   await Promise.all([uploadService.markProcessed(ok), uploadService.markFailed(failed)]);
 
-  return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+  const items = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+  if (!items.length) throw new HttpError(422, `${nothingFound} — ${reasons.join('; ')}`);
+  return items;
 }
 
 /** Exercises are a bonus: failures are logged and the deck is kept. */
@@ -61,8 +71,7 @@ const generationService = {
   /** Uploaded files → a new deck of flashcards (+ AI exercises). */
   async generateDeck({ file_ids, deck_name }) {
     const files = await uploadService.findMany(file_ids);
-    const cards = await generateFromFiles(files, 12_000, ai.generateFlashcards);
-    if (!cards.length) throw new HttpError(422, 'Could not extract any vocabulary from files');
+    const cards = await generateFromFiles(files, 12_000, ai.generateFlashcards, 'Could not extract any vocabulary');
 
     const { deck, savedCards } = await transaction(async (db) => {
       const deck = await deckRepository.create({ name: deck_name || `Imported ${today()}`, description: sourceNote(files) }, db);
@@ -77,8 +86,7 @@ const generationService = {
   /** Uploaded files → a new quiz bank of multiple-choice questions. */
   async generateQuiz({ file_ids, title }) {
     const files = await uploadService.findMany(file_ids);
-    const questions = await generateFromFiles(files, 300_000, ai.generateQuizQuestions);
-    if (!questions.length) throw new HttpError(422, 'Could not extract any quiz questions from files');
+    const questions = await generateFromFiles(files, 300_000, ai.generateQuizQuestions, 'Could not extract any quiz questions');
 
     const quizBank = await quizService.createWithQuestions(
       { title: title || `Quiz Bank ${today()}`, description: sourceNote(files) },

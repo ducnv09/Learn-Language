@@ -5,7 +5,7 @@ services:
     name: learnlang-api
     runtime: node
     plan: free # sleeps after 15 min idle; the first request then takes ~1 min
-    region: singapore
+    region: oregon # Gemini rejects calls from Render's Singapore IPs ("User location is not supported")
     rootDir: server # changes outside server/ do not redeploy the API
     buildCommand: npm ci --omit=dev
     startCommand: npm start
