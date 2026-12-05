@@ -1,11 +1,11 @@
 # LearnLang — notes for Claude
 
-Personal app (single user, runs locally) for learning vocabulary and exam prep: upload documents → Gemini generates flashcard decks, exercises and multiple-choice quiz banks. UI copy is Vietnamese; code, comments and API errors are English.
+Personal app (single user; runs locally or on free-tier hosting) for learning vocabulary and exam prep: upload documents → Gemini generates flashcard decks, exercises and multiple-choice quiz banks. UI copy is Vietnamese; code, comments and API errors are English.
 
 ## Run & check
 
 ```bash
-docker compose up -d                       # Postgres :5433 (postgres/123, db my_database), MinIO :9000
+docker compose up -d                       # Postgres :5433 (postgres/123, db my_database)
 npm --prefix server run dev                # API :3001 (needs server/.env, see .env.example)
 npm --prefix client run dev                # app :5173
 npm --prefix client run typecheck && npm --prefix client run lint
@@ -16,13 +16,14 @@ CI (`.github/workflows/ci.yml`) runs exactly those checks plus `vite build` on p
 
 ## Layout
 
-- `server/src` — Express 5, CommonJS, zod, pg, MinIO, Gemini.
+- `server/src` — Express 5, CommonJS, zod, pg, Gemini.
   - `modules/<feature>/<name>.{routes,schema,controller,service,repository}.js`; mount new routers in `routes.js`.
-  - `core/` db (`transaction`, `insertMany`, startup `migrate`), errors, `validate` middleware; `infrastructure/` storage, document text extraction, Gemini client; `config/env.js` validates env.
+  - `core/` db (`transaction`, `insertMany`, `migrate` runs `server/db/schema.sql` on every start), errors, `validate` / `requirePassword` / error middleware; `infrastructure/` document text extraction, Gemini client; `config/env.js` validates env.
 - `client/src` — React 19 + Vite + TypeScript, Tailwind v4, shadcn/ui (radix, "nova" preset), TanStack Query, React Router.
   - `features/<feature>/{api.ts, components/, pages/}`; pages are default exports lazy-loaded in `app/router.tsx`.
   - `components/ui` = shadcn (add with `npx shadcn@latest add <name>`), `components/common` = app building blocks, `types/api.ts` = API shapes.
-- `db/init.sql` — schema, only applied when the Postgres volume is first created.
+- `server/db/schema.sql` — idempotent schema (`CREATE ... IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`); add schema changes here, never destructive ones.
+- Deploy: `render.yaml` (API on Render, deploys after CI passes), Neon Postgres, `client/vercel.json` (web on Vercel). See README.
 
 ## Conventions
 
@@ -35,6 +36,8 @@ CI (`.github/workflows/ci.yml`) runs exactly those checks plus `vite build` on p
 - `pdf-parse` is v2: `new PDFParse({ data }).getText()`, not the old function call.
 - Multer gives filenames as latin1; `upload.service.js` re-decodes to UTF-8 (Vietnamese names).
 - Older databases lack `ON DELETE CASCADE` on `questions`, so quiz deletion removes questions explicitly.
+- Uploaded file bytes live in `uploaded_files.content` and are set to NULL after generation; reprocessing the same upload fails by design. Uploads are capped at 20MB per file (free-tier RAM).
+- `APP_PASSWORD` (Bearer token) protects every `/api` route except `/health`; empty = disabled locally. The client shows a password dialog on any 401.
 - `question_type` is always derived from `correct_answers.length`; never trust it from input.
 - Saving a quiz replaces all its questions (new ids each save).
 - Flashcard generation reads only the first 12,000 characters of a document; quiz generation 300,000.
@@ -46,4 +49,4 @@ CI (`.github/workflows/ci.yml`) runs exactly those checks plus `vite build` on p
 
 1. Spaced repetition (FSRS or SM-2) + persisted study progress, "due today" on the dashboard, quiz review-wrong-only and shuffling.
 2. Chunk long documents for AI generation instead of truncating.
-3. Drop MinIO (files are read once at generation time) and merge the two "create from document" flows.
+3. Merge the two "create from document" flows (deck and quiz).

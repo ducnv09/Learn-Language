@@ -1,0 +1,24 @@
+# Render Blueprint for the API (https://render.com/docs/blueprint-spec).
+# Render → New → Blueprint → pick this repo. Values marked `sync: false` are asked for once in the dashboard.
+services:
+  - type: web
+    name: learnlang-api
+    runtime: node
+    plan: free # sleeps after 15 min idle; the first request then takes ~1 min
+    region: singapore
+    rootDir: server # changes outside server/ do not redeploy the API
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass # deploy each push to main only after GitHub CI is green
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL # Neon connection string (with ?sslmode=require)
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: APP_PASSWORD # the password the web app asks for
+        sync: false
+      - key: CORS_ORIGIN # the Vercel URL, e.g. https://learn-language.vercel.app
+        sync: false

@@ -1,5 +1,7 @@
 -- ============================================
--- LearnLang AI - Database Schema
+-- LearnLang - database schema
+-- Idempotent: run by the server on every start (src/core/db.js `migrate`)
+-- and by docker compose when the local Postgres volume is first created.
 -- ============================================
 
 CREATE TABLE IF NOT EXISTS decks (
@@ -60,6 +62,9 @@ CREATE TABLE IF NOT EXISTS questions (
   question_type VARCHAR(50) NOT NULL,
   created_at TIMESTAMP DEFAULT NOW()
 );
+
+-- Uploaded file bytes live here until generation has read them (then set to NULL).
+ALTER TABLE uploaded_files ADD COLUMN IF NOT EXISTS content BYTEA;
 
 -- Foreign-key lookups used by every list/detail query
 CREATE INDEX IF NOT EXISTS idx_flashcards_deck_id ON flashcards(deck_id);

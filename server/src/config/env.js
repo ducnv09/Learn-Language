@@ -7,12 +7,10 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   GEMINI_API_KEY: z.string().default(''),
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
-  MINIO_ENDPOINT: z.string().default('localhost'),
-  MINIO_PORT: z.coerce.number().int().positive().default(9000),
-  MINIO_USE_SSL: z.stringbool().default(false),
-  MINIO_ACCESS_KEY: z.string().default('minioadmin'),
-  MINIO_SECRET_KEY: z.string().default('minioadmin123'),
-  MINIO_BUCKET: z.string().default('learnlang-uploads'),
+  /** Shared password for the whole API. Empty = no password (local development). */
+  APP_PASSWORD: z.string().default(''),
+  /** Comma-separated origins allowed to call the API from a browser. Empty = any origin. */
+  CORS_ORIGIN: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -27,12 +25,6 @@ module.exports = {
   port: env.PORT,
   databaseUrl: env.DATABASE_URL,
   gemini: { apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL },
-  minio: {
-    endPoint: env.MINIO_ENDPOINT,
-    port: env.MINIO_PORT,
-    useSSL: env.MINIO_USE_SSL,
-    accessKey: env.MINIO_ACCESS_KEY,
-    secretKey: env.MINIO_SECRET_KEY,
-    bucket: env.MINIO_BUCKET,
-  },
+  appPassword: env.APP_PASSWORD,
+  corsOrigins: env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean),
 };

@@ -1,5 +1,26 @@
 const BASE_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api'
 
+const PASSWORD_KEY = 'learnlang.password'
+
+/** Fired when the API answers 401; the app shows a password prompt. */
+export const AUTH_REQUIRED_EVENT = 'learnlang:auth-required'
+
+export function savePassword(password: string) {
+  try {
+    localStorage.setItem(PASSWORD_KEY, password)
+  } catch {
+    /* storage unavailable: the prompt will show again next time */
+  }
+}
+
+function readPassword() {
+  try {
+    return localStorage.getItem(PASSWORD_KEY)
+  } catch {
+    return null
+  }
+}
+
 export class ApiError extends Error {
   readonly status: number
 
@@ -14,20 +35,30 @@ interface RequestOptions {
   timeout?: number
 }
 
-async function request<T>(method: string, path: string, body?: unknown, { timeout = 30_000 }: RequestOptions = {}): Promise<T> {
+// Generous default: a free-tier server that has gone to sleep needs up to a minute to wake.
+async function request<T>(method: string, path: string, body?: unknown, { timeout = 90_000 }: RequestOptions = {}): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeout)
   const isForm = body instanceof FormData
+
+  const headers: Record<string, string> = {}
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
+  const password = readPassword()
+  if (password) headers.Authorization = `Bearer ${password}`
 
   try {
     const res = await fetch(`${BASE_URL}${path}`, {
       method,
       signal: controller.signal,
-      headers: body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+      headers,
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
 
     const data: unknown = res.status === 204 ? null : await res.json().catch(() => null)
+    if (res.status === 401) {
+      window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
+      throw new ApiError('Cần nhập mật khẩu.', 401)
+    }
     if (!res.ok) {
       const message = (data as { error?: string } | null)?.error ?? `Lỗi ${res.status}`
       throw new ApiError(message, res.status)

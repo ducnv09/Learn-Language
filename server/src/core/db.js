@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { Pool } = require('pg');
 const config = require('../config/env');
 
@@ -33,16 +35,11 @@ async function insertMany(db, table, columns, rows) {
   return (await db.query(sql, params)).rows;
 }
 
-// Idempotent schema tweaks for databases created before they were added to db/init.sql.
-const MIGRATIONS = [
-  'CREATE INDEX IF NOT EXISTS idx_flashcards_deck_id ON flashcards(deck_id)',
-  'CREATE INDEX IF NOT EXISTS idx_exercises_flashcard_id ON exercises(flashcard_id)',
-  'CREATE INDEX IF NOT EXISTS idx_questions_quiz_bank_id ON questions(quiz_bank_id)',
-  'CREATE INDEX IF NOT EXISTS idx_uploaded_files_deck_id ON uploaded_files(deck_id)',
-];
+const SCHEMA_FILE = path.join(__dirname, '../../db/schema.sql');
 
+/** Create or update tables and indexes. schema.sql is idempotent, so this runs on every start. */
 async function migrate() {
-  for (const sql of MIGRATIONS) await pool.query(sql);
+  await pool.query(fs.readFileSync(SCHEMA_FILE, 'utf8'));
 }
 
 module.exports = { pool, transaction, insertMany, migrate };

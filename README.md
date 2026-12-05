@@ -5,8 +5,8 @@ Upload documents (PDF, Word, Excel, images, TXT/RTF) and let Gemini turn them in
 ## Run locally
 
 ```bash
-docker compose up -d                      # Postgres on :5433, MinIO on :9000 (console :9001)
-cp server/.env.example server/.env        # then fill DATABASE_URL, MinIO keys, GEMINI_API_KEY
+docker compose up -d                      # Postgres on :5433
+cp server/.env.example server/.env        # then fill DATABASE_URL and GEMINI_API_KEY
 npm --prefix server install && npm --prefix server run dev   # API on :3001
 npm --prefix client install && npm --prefix client run dev   # app on :5173
 ```
@@ -19,14 +19,21 @@ The client calls `http://localhost:3001/api` unless `VITE_API_URL` is set.
 | Check | `npm run typecheck && npm run lint` | `npm run lint && npm test` |
 | Build / start | `npm run build` | `npm start` |
 
+## Deploy (free tiers)
+
+- **API** on Render from `render.yaml` (Blueprint). Deploys each push to `main` once GitHub CI is green.
+- **Database** on Neon (Postgres). The API creates/updates tables from `server/db/schema.sql` on every start.
+- **Web app** on Vercel (root directory `client`, env `VITE_API_URL=https://<render-service>.onrender.com/api`). Deploys each push.
+- Set `APP_PASSWORD` on Render; the web app asks for it once per browser. Set `CORS_ORIGIN` to the Vercel URL.
+
 ## Server — `server/src`
 
-Express 5 (Node.js, CommonJS), PostgreSQL via `pg`, MinIO for uploaded files, Gemini for generation, zod for validation.
+Express 5 (Node.js, CommonJS), PostgreSQL via `pg` (uploaded files are kept in Postgres until generation reads them), Gemini for generation, zod for validation.
 
 ```
 config/env.js            validated environment (fails fast on startup)
-core/                    db pool + transaction/insertMany, HttpError, validate + error middleware
-infrastructure/          storage (MinIO), document text extraction, Gemini client
+core/                    db pool + transaction/insertMany + migrate, HttpError, validate / password / error middleware
+infrastructure/          document text extraction, Gemini client
 modules/<feature>/       one folder per feature:
   <name>.routes.js         URL → validate(schema) → controller
   <name>.schema.js         zod schemas for params/body
