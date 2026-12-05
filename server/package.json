@@ -7,7 +7,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "lint": "eslint .",
-    "test": "node --test"
+    "test": "node --require ./test/setup.js --test"
   },
   "license": "ISC",
   "type": "commonjs",
