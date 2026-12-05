@@ -117,14 +117,81 @@ async function rawText(filePath, mimeType) {
   }
 }
 
-function stripRtf(text) {
-  if (!text.startsWith('{\\rtf')) return text;
-  return text
-    .replace(/[0-9a-fA-F]{100,}/g, '') // embedded images
-    .replace(/\\[a-zA-Z]+(-?[0-9]+)? ?/g, ' ') // control words
-    .replace(/\\[{}~\-\\]/g, '')
-    .replace(/[{}]/g, '');
+// RTF groups that hold formatting data, not document text (font/colour/style tables,
+// document info, embedded objects, field instructions, headers and footers…).
+const RTF_SKIP_GROUPS = new Set([
+  'fonttbl', 'colortbl', 'stylesheet', 'info', 'listtable', 'listoverridetable', 'rsidtbl', 'generator',
+  'xmlnstbl', 'latentstyles', 'themedata', 'colorschememapping', 'datastore', 'pict', 'object', 'shppict',
+  'nonshppict', 'fldinst', 'header', 'headerl', 'headerr', 'headerf', 'footer', 'footerl', 'footerr', 'footerf',
+  'pgdsctbl', 'revtbl', 'filetbl', 'bkmkstart', 'bkmkend', 'mmathPr', 'defchp', 'defpap',
+]);
+const RTF_BREAKS = new Set(['par', 'line', 'sect', 'page', 'row']);
+const RTF_SPACES = new Set(['tab', 'cell', 'emspace', 'enspace', 'qmspace']);
+
+/**
+ * Plain text of an RTF document: skips formatting groups (and `{\*…}` destinations),
+ * turns \par into line breaks and decodes \'hh and \uN escapes (Vietnamese is written with \uN).
+ */
+function rtfToText(rtf) {
+  const out = [];
+  const groups = []; // skip state of each enclosing group
+  let skip = false;
+  let fallbackChars = 0; // characters that follow \uN as a fallback for old readers
+  let fallbackCount = 1; // \ucN
+  let i = 0;
+
+  const emit = (s) => {
+    if (fallbackChars > 0) fallbackChars -= 1;
+    else if (!skip) out.push(s);
+  };
+
+  while (i < rtf.length) {
+    const c = rtf[i];
+    if (c === '{') {
+      groups.push(skip);
+      i += 1;
+    } else if (c === '}') {
+      skip = groups.pop() ?? false;
+      i += 1;
+    } else if (c === '\r' || c === '\n') {
+      i += 1;
+    } else if (c !== '\\') {
+      emit(c);
+      i += 1;
+    } else {
+      const next = rtf[i + 1];
+      if (next === '*') {
+        skip = true; // ignorable destination
+        i += 2;
+      } else if (next === "'") {
+        emit(String.fromCharCode(parseInt(rtf.slice(i + 2, i + 4), 16) || 32));
+        i += 4;
+      } else if (next === '\\' || next === '{' || next === '}') {
+        emit(next);
+        i += 2;
+      } else if (/[a-zA-Z]/.test(next ?? '')) {
+        const m = /^([a-zA-Z]+)(-?\d+)? ?/.exec(rtf.slice(i + 1, i + 40));
+        const [token, word, param] = m;
+        i += 1 + token.length;
+        if (RTF_SKIP_GROUPS.has(word)) skip = true;
+        else if (RTF_BREAKS.has(word)) !skip && out.push('\n');
+        else if (RTF_SPACES.has(word)) !skip && out.push(' ');
+        else if (word === 'uc') fallbackCount = Number(param ?? 1);
+        else if (word === 'u') {
+          const code = Number(param ?? 0);
+          if (!skip) out.push(String.fromCharCode(code < 0 ? code + 65536 : code));
+          fallbackChars = fallbackCount;
+        }
+      } else {
+        if (next === '~') emit(' ');
+        i += 2; // other control symbols (\-, \_, \|, …)
+      }
+    }
+  }
+  return out.join('');
 }
+
+const stripRtf = (text) => (text.startsWith('{\\rtf') ? rtfToText(text) : text);
 
 /** Normalise whitespace, drop OCR/RTF noise and lines with no real content. */
 function cleanText(text) {
