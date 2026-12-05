@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Layers, Plus } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Layers, Plus, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
@@ -50,9 +51,15 @@ export default function DecksPage() {
             canSelect={decks.length > 0}
             onDeleteSelected={() => setPendingDelete({ ids: selection.selected, label: `${selection.selected.length} bộ từ đã chọn` })}
           >
-            <Button onClick={() => setCreating(true)}>
+            <Button variant="outline" onClick={() => setCreating(true)}>
               <Plus />
-              Tạo bộ từ
+              Bộ trống
+            </Button>
+            <Button asChild>
+              <Link to="/decks/create">
+                <Sparkles />
+                Tạo bằng AI
+              </Link>
             </Button>
           </SelectionToolbar>
         }
@@ -62,7 +69,15 @@ export default function DecksPage() {
 
       {!error && decks.length === 0 ? (
         <EmptyState icon={Layers} title="Chưa có bộ từ nào" description="Tạo một bộ trống hoặc tải tài liệu lên để AI tạo giúp bạn.">
-          <Button onClick={() => setCreating(true)}>Tạo bộ từ</Button>
+          <Button asChild>
+            <Link to="/decks/create">
+              <Sparkles />
+              Tạo bằng AI
+            </Link>
+          </Button>
+          <Button variant="outline" onClick={() => setCreating(true)}>
+            Tạo bộ trống
+          </Button>
         </EmptyState>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">

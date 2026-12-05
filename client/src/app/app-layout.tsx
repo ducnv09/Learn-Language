@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTheme } from 'next-themes'
-import { CloudUpload, House, Layers, ListChecks, Menu, Moon, Sun } from 'lucide-react'
+import { House, Layers, ListChecks, Menu, Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { ErrorBoundary } from '@/components/common/error-boundary'
@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils'
 
 const NAV = [
   { to: '/', icon: House, label: 'Tổng quan', end: true },
-  { to: '/upload', icon: CloudUpload, label: 'Tải tài liệu' },
   { to: '/decks', icon: Layers, label: 'Bộ từ vựng' },
   { to: '/quizzes', icon: ListChecks, label: 'Bộ câu hỏi' },
 ]

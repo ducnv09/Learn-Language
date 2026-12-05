@@ -1,15 +1,19 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/common/page-header'
-import { useGenerateDeck } from '../api'
-import { AiCreateForm } from '../components/ai-create-form'
+import { useGenerateDeck } from '@/features/upload/api'
+import { AiCreateForm } from '@/features/upload/components/ai-create-form'
 
-export default function UploadPage() {
+export default function DeckCreatePage() {
   const generateDeck = useGenerateDeck()
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-7">
-      <PageHeader title="Tạo bộ từ vựng bằng AI" description="Tải tài liệu lên — AI trích từ vựng, tạo flashcard và bài tập cho bạn." />
+      <PageHeader
+        back={{ to: '/decks', label: 'Bộ từ vựng' }}
+        title="Tạo bộ từ vựng bằng AI"
+        description="Tải giáo trình, danh sách từ hay tài liệu tiếng Anh lên — AI trích từ vựng, tạo flashcard và bài tập. Muốn tạo câu hỏi trắc nghiệm từ đề thi? Dùng Bộ câu hỏi → Tạo bộ câu hỏi."
+      />
 
       <AiCreateForm
         nameLabel="Đặt tên bộ từ (tùy chọn)"

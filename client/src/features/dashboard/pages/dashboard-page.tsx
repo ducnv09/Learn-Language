@@ -30,7 +30,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex flex-wrap gap-2.5">
           <Button asChild size="lg">
-            <Link to="/upload">
+            <Link to="/decks/create">
               <CloudUpload />
               Tạo bộ từ vựng
             </Link>
@@ -74,7 +74,7 @@ export default function DashboardPage() {
           !decks.error && (
             <EmptyState icon={Layers} title="Chưa có bộ từ nào" description="Tải tài liệu lên để AI tạo flashcard cho bạn.">
               <Button asChild>
-                <Link to="/upload">Tải tài liệu</Link>
+                <Link to="/decks/create">Tạo bằng AI</Link>
               </Button>
             </EmptyState>
           )

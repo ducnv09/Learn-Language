@@ -1,13 +1,13 @@
 import { lazy } from 'react'
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/common/empty-state'
 import { AppLayout } from './app-layout'
 
 // Each page is its own chunk: the first load only downloads the page being opened.
 const DashboardPage = lazy(() => import('@/features/dashboard/pages/dashboard-page'))
-const UploadPage = lazy(() => import('@/features/upload/pages/upload-page'))
 const DecksPage = lazy(() => import('@/features/decks/pages/decks-page'))
+const DeckCreatePage = lazy(() => import('@/features/decks/pages/deck-create-page'))
 const StudyPage = lazy(() => import('@/features/flashcards/pages/study-page'))
 const ExercisePage = lazy(() => import('@/features/exercises/pages/exercise-page'))
 const QuizzesPage = lazy(() => import('@/features/quizzes/pages/quizzes-page'))
@@ -31,8 +31,10 @@ export function AppRouter() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
-          <Route path="upload" element={<UploadPage />} />
           <Route path="decks" element={<DecksPage />} />
+          <Route path="decks/create" element={<DeckCreatePage />} />
+          {/* old address, kept so bookmarks still work */}
+          <Route path="upload" element={<Navigate to="/decks/create" replace />} />
           <Route path="study/:deckId" element={<StudyPage />} />
           <Route path="exercise/:deckId" element={<ExercisePage />} />
           <Route path="quizzes" element={<QuizzesPage />} />

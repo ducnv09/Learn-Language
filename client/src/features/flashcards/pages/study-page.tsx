@@ -75,7 +75,7 @@ export default function StudyPage() {
           <EmptyState title="Bộ này chưa có từ nào" description="Thêm từ thủ công hoặc tải tài liệu lên để AI tạo flashcard.">
             <Button onClick={() => setManaging(true)}>Thêm từ</Button>
             <Button asChild variant="outline">
-              <Link to="/upload">Tải tài liệu</Link>
+              <Link to="/decks/create">Tạo bộ mới bằng AI</Link>
             </Button>
           </EmptyState>
         )
