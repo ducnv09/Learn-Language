@@ -6,7 +6,8 @@ import type { GenerateDeckResponse, Id, UploadResponse } from '@/types/api'
 export function uploadFiles(files: File[]) {
   const form = new FormData()
   files.forEach((file) => form.append('files', file))
-  return api.post<UploadResponse>('/upload', form, { timeout: 120_000 })
+  // Large files on a slow connection take a while: allow up to 10 minutes.
+  return api.post<UploadResponse>('/upload', form, { timeout: 600_000 })
 }
 
 export const useGenerateDeck = () =>

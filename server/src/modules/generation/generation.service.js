@@ -1,6 +1,6 @@
 const { transaction } = require('../../core/db');
 const { HttpError } = require('../../core/errors');
-const { isImage, extractText } = require('../../infrastructure/documents');
+const { isImage, truncateForAi } = require('../../infrastructure/documents');
 const uploadService = require('../uploads/upload.service');
 const deckRepository = require('../decks/deck.repository');
 const flashcardRepository = require('../flashcards/flashcard.repository');
@@ -18,10 +18,10 @@ const sourceNote = (files) => `Auto-generated from: ${files.map((f) => f.origina
 async function generateFromFiles(files, maxChars, generate) {
   const results = await Promise.allSettled(
     files.map(async (file) => {
-      const buffer = await uploadService.readContent(file);
+      const { content, text } = await uploadService.readContent(file);
       const input = isImage(file.file_type)
-        ? { image: { buffer, mimeType: file.file_type } }
-        : { text: await extractText(buffer, file.file_type, maxChars) };
+        ? { image: { buffer: content, mimeType: file.file_type } }
+        : { text: truncateForAi(text, maxChars) };
       return generate(input);
     }),
   );

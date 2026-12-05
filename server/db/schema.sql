@@ -63,8 +63,10 @@ CREATE TABLE IF NOT EXISTS questions (
   created_at TIMESTAMP DEFAULT NOW()
 );
 
--- Uploaded file bytes live here until generation has read them (then set to NULL).
+-- What generation needs from an upload, kept until it has run (then set to NULL):
+-- image bytes in `content`, or the document's extracted text in `text_content`.
 ALTER TABLE uploaded_files ADD COLUMN IF NOT EXISTS content BYTEA;
+ALTER TABLE uploaded_files ADD COLUMN IF NOT EXISTS text_content TEXT;
 
 -- Foreign-key lookups used by every list/detail query
 CREATE INDEX IF NOT EXISTS idx_flashcards_deck_id ON flashcards(deck_id);

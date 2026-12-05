@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ErrorAlert } from '@/components/common/error-alert'
 import { cn } from '@/lib/utils'
 
-const MAX_SIZE = 20 * 1024 * 1024
+const MAX_SIZE = 200 * 1024 * 1024
 const ACCEPT: Accept = {
   'image/jpeg': ['.jpg', '.jpeg'],
   'image/png': ['.png'],
@@ -46,7 +46,7 @@ export function FileDropzone({ files, onChange, disabled }: FileDropzoneProps) {
       setError(
         new Error(
           code === 'file-too-large'
-            ? `"${name}" lớn hơn 20MB.`
+            ? `"${name}" lớn hơn 200MB.`
             : code === 'file-invalid-type'
               ? `"${name}" không thuộc định dạng hỗ trợ.`
               : `Không thêm được "${name}".`,
@@ -74,7 +74,7 @@ export function FileDropzone({ files, onChange, disabled }: FileDropzoneProps) {
               <CloudUpload className="size-6" />
             </span>
             <strong className="font-semibold">{isDragActive ? 'Thả file vào đây' : 'Kéo thả file vào đây, hoặc bấm để chọn'}</strong>
-            <span className="text-sm text-muted-foreground">PDF, Word, Excel, ảnh JPG/PNG, TXT, RTF · tối đa 20MB mỗi file</span>
+            <span className="text-sm text-muted-foreground">PDF, Word, Excel, ảnh JPG/PNG, TXT, RTF · tối đa 200MB mỗi file (ảnh 20MB)</span>
           </div>
         ) : (
           <ul className="flex flex-col gap-0.5 p-2">

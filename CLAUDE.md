@@ -36,7 +36,7 @@ CI (`.github/workflows/ci.yml`) runs exactly those checks plus `vite build` on p
 - `pdf-parse` is v2: `new PDFParse({ data }).getText()`, not the old function call.
 - Multer gives filenames as latin1; `upload.service.js` re-decodes to UTF-8 (Vietnamese names).
 - Older databases lack `ON DELETE CASCADE` on `questions`, so quiz deletion removes questions explicitly.
-- Uploaded file bytes live in `uploaded_files.content` and are set to NULL after generation; reprocessing the same upload fails by design. Uploads are capped at 20MB per file (free-tier RAM).
+- Uploads (≤200MB, images ≤20MB) go to a temp file on disk; `upload.service` extracts the text right away (RTF/TXT streamed, embedded RTF images dropped) and stores only `uploaded_files.text_content` (or image bytes in `content`). Both are set to NULL after generation, so reprocessing the same upload fails by design. PDF/DOCX/XLSX are still parsed in memory, so very large ones can exhaust the 512MB free-tier RAM.
 - `APP_PASSWORD` (Bearer token) protects every `/api` route except `/health`; empty = disabled locally. The client shows a password dialog on any 401.
 - `question_type` is always derived from `correct_answers.length`; never trust it from input.
 - Saving a quiz replaces all its questions (new ids each save).

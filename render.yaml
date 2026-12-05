@@ -14,6 +14,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24"
+      - key: NODE_OPTIONS # GC before the free instance's 512MB limit is hit (large uploads)
+        value: --max-old-space-size=384
       - key: DATABASE_URL # Neon connection string (with ?sslmode=require)
         sync: false
       - key: GEMINI_API_KEY

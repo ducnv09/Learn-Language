@@ -1,3 +1,4 @@
+const fs = require('fs');
 const { PDFParse } = require('pdf-parse');
 const mammoth = require('mammoth');
 const XLSX = require('xlsx');
@@ -19,6 +20,56 @@ const MIME = {
 const SUPPORTED_TYPES = new Set(Object.values(MIME));
 const isImage = (mimeType) => mimeType === MIME.jpeg || mimeType === MIME.png;
 
+/** Most text any generator uses (quiz generation); extraction stops collecting soon after. */
+const MAX_TEXT_CHARS = 300_000;
+/** Raw characters to collect from a streamed file before cleaning (RTF markup shrinks a lot when cleaned). */
+const MAX_RAW_CHARS = 4_000_000;
+
+/** First bytes of a file, to tell formats apart by content rather than by name or MIME type. */
+async function fileHead(filePath, length = 5) {
+  const handle = await fs.promises.open(filePath, 'r');
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(length), 0, length, 0);
+    return buffer.subarray(0, bytesRead).toString('latin1');
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Read a large text/RTF file in chunks without loading it whole. Runs of 100+ hex digits
+ * (images embedded in RTF, usually most of the file's size) are dropped on the way.
+ */
+async function streamText(filePath, encoding) {
+  const parts = [];
+  let collected = 0;
+  let carry = ''; // a short trailing hex run that may continue in the next chunk
+  let inHexRun = false; // the previous chunk ended inside a dropped hex run
+
+  const stream = fs.createReadStream(filePath, { encoding, highWaterMark: 1024 * 1024 });
+  for await (const chunk of stream) {
+    let text = carry + chunk;
+    carry = '';
+    if (inHexRun) text = text.replace(/^[0-9a-fA-F]+/, '');
+
+    // Look at the trailing hex run before dropping long runs, or a run cut by the chunk
+    // boundary would be removed here and its continuation leak in from the next chunk.
+    const tail = text.match(/[0-9a-fA-F]+$/)?.[0] ?? '';
+    inHexRun = tail.length >= 100;
+    if (tail && !inHexRun) carry = tail;
+    text = text.slice(0, text.length - tail.length).replace(/[0-9a-fA-F]{100,}/g, '');
+
+    parts.push(text);
+    collected += text.length;
+    if (collected >= MAX_RAW_CHARS) {
+      stream.destroy();
+      break;
+    }
+  }
+  parts.push(carry);
+  return parts.join('');
+}
+
 async function pdfToText(buffer) {
   const parser = new PDFParse({ data: buffer });
   try {
@@ -28,14 +79,7 @@ async function pdfToText(buffer) {
   }
 }
 
-async function wordToText(buffer) {
-  try {
-    return (await mammoth.extractRawText({ buffer })).value;
-  } catch {
-    // Old binary .doc or RTF renamed to .doc: let the cleaner and the AI cope with raw text.
-    return buffer.toString('utf-8');
-  }
-}
+const docxToText = async (buffer) => (await mammoth.extractRawText({ buffer })).value;
 
 function excelToText(buffer) {
   const workbook = XLSX.read(buffer, { type: 'buffer' });
@@ -47,20 +91,27 @@ function excelToText(buffer) {
   ).join('\n');
 }
 
-async function rawText(buffer, mimeType) {
+async function rawText(filePath, mimeType) {
+  // Files are often misnamed (RTF saved as .doc or .txt), so look at the content, not the type.
+  const head = await fileHead(filePath);
+  if (head === '{\\rtf') return streamText(filePath, 'latin1');
+  const isZip = head.startsWith('PK');
+
   switch (mimeType) {
-    case MIME.pdf:
-      return pdfToText(buffer);
-    case MIME.docx:
-    case MIME.doc:
-      return wordToText(buffer);
-    case MIME.xlsx:
-    case MIME.xls:
-      return excelToText(buffer);
     case MIME.txt:
     case MIME.rtf:
     case MIME.rtfText:
-      return buffer.toString('utf-8');
+      return streamText(filePath, 'utf8');
+    case MIME.pdf:
+      return pdfToText(await fs.promises.readFile(filePath));
+    case MIME.docx:
+    case MIME.doc:
+      // .docx is a zip; an old binary Word 97 .doc is not: stream whatever text it holds
+      // instead of loading the (possibly huge) file into memory.
+      return isZip ? docxToText(await fs.promises.readFile(filePath)) : streamText(filePath, 'latin1');
+    case MIME.xlsx:
+    case MIME.xls:
+      return excelToText(await fs.promises.readFile(filePath));
     default:
       throw new HttpError(415, `Unsupported file type: ${mimeType}`);
   }
@@ -89,10 +140,12 @@ function cleanText(text) {
     .join('\n');
 }
 
-/** Extract cleaned text from a document, capped at `maxChars` to fit the AI context. */
-async function extractText(buffer, mimeType, maxChars) {
-  const text = cleanText(await rawText(buffer, mimeType));
-  return text.length > maxChars ? `${text.slice(0, maxChars)}\n\n[... truncated]` : text;
+/** Cleaned text of a document on disk, at most MAX_TEXT_CHARS long. */
+async function extractTextFromFile(filePath, mimeType) {
+  return cleanText(await rawText(filePath, mimeType)).slice(0, MAX_TEXT_CHARS);
 }
 
-module.exports = { SUPPORTED_TYPES, isImage, extractText };
+/** Cut text to what one AI request may use. */
+const truncateForAi = (text, maxChars) => (text.length > maxChars ? `${text.slice(0, maxChars)}\n\n[... truncated]` : text);
+
+module.exports = { SUPPORTED_TYPES, isImage, extractTextFromFile, truncateForAi };
