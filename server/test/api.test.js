@@ -73,3 +73,23 @@ test('malformed JSON is a 400, not a 500', async () => {
   const res = await send('POST', '/decks', '{bad json');
   assert.equal(res.status, 400);
 });
+
+test('review rating must be 1–4 and the card id numeric', async () => {
+  assert.equal((await send('POST', '/reviews/abc', { rating: 3 })).status, 400);
+  const res = await send('POST', '/reviews/1', { rating: 5 });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /rating/);
+  assert.equal((await send('POST', '/reviews/1', {})).status, 400);
+});
+
+test('due queue limit is bounded', async () => {
+  assert.equal((await send('GET', '/reviews/due?limit=0')).status, 400);
+  assert.equal((await send('GET', '/reviews/due?deck_id=x')).status, 400);
+});
+
+test('quiz attempt options and answers are validated', async () => {
+  assert.equal((await send('POST', '/quizzes/1/attempts', { mode: 'some' })).status, 400);
+  assert.equal((await send('POST', '/quizzes/attempts/1/answers', { question_id: 1, selected: [] })).status, 400);
+  assert.equal((await send('POST', '/quizzes/attempts/1/answers', { question_id: 1, selected: [1, 1] })).status, 400);
+  assert.equal((await send('POST', '/quizzes/attempts/x/finish')).status, 400);
+});

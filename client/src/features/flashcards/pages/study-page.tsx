@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, GraduationCap, Pencil, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, GraduationCap, Pencil, Repeat, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/common/page-header'
 import { PageSkeleton } from '@/components/common/page-skeleton'
 import { useDeck } from '@/features/decks/api'
 import { prefetchExercise } from '@/features/exercises/api'
-import { useFlashcards } from '../api'
+import { useFlashcards, useReviewCounts } from '../api'
 import { FlashcardView } from '../components/flashcard-view'
 
 // The drag-and-drop editor is only downloaded when the user opens it.
@@ -23,6 +23,7 @@ export default function StudyPage() {
   const cards = useFlashcards(deckId)
   const [index, setIndex] = useState(0)
   const [managing, setManaging] = useState(false)
+  const dueCount = useReviewCounts().data?.decks.find((d) => String(d.deck_id) === deckId)?.total ?? 0
 
   const list = cards.data ?? []
   const current = Math.min(index, Math.max(list.length - 1, 0))
@@ -52,6 +53,14 @@ export default function StudyPage() {
               <Pencil />
               {managing ? 'Xong' : 'Quản lý từ'}
             </Button>
+            {!managing && dueCount > 0 && (
+              <Button asChild>
+                <Link to={`/review/${deckId}`}>
+                  <Repeat />
+                  Ôn tập ({dueCount})
+                </Link>
+              </Button>
+            )}
             {!managing && list.length > 0 && (
               <Button asChild variant="outline" onMouseEnter={() => prefetchExercise(deckId)}>
                 <Link to={`/exercise/${deckId}`}>

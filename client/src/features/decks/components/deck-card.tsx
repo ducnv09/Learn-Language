@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, GraduationCap, Layers, Pencil, Trash2, X } from 'lucide-react'
+import { Check, GraduationCap, Layers, Pencil, Repeat, Trash2, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { prefetchDeck } from '@/features/flashcards/api'
+import { prefetchDeck, useReviewCounts } from '@/features/flashcards/api'
 import { prefetchExercise } from '@/features/exercises/api'
 import { cn } from '@/lib/utils'
 import type { Deck, Id } from '@/types/api'
@@ -36,6 +36,7 @@ export function DeckCard({ deck, selectable, selected, onToggle, onRename, onDel
   }
 
   const warm = () => prefetchDeck(deck.id)
+  const dueCount = useReviewCounts().data?.decks.find((d) => d.deck_id === deck.id)?.total ?? 0
 
   return (
     <article
@@ -55,6 +56,7 @@ export function DeckCard({ deck, selectable, selected, onToggle, onRename, onDel
           </span>
         )}
         <Badge variant="secondary">{deck.card_count ?? 0} từ</Badge>
+        {dueCount > 0 && <Badge className="bg-brand-soft text-brand-ink">{dueCount} cần ôn</Badge>}
         {onRename && !selectable && !editing && (
           <div className="ml-auto flex gap-0.5">
             <Button variant="ghost" size="icon-sm" onClick={() => setEditing(true)} aria-label="Đổi tên">
@@ -95,7 +97,15 @@ export function DeckCard({ deck, selectable, selected, onToggle, onRename, onDel
 
       {!selectable && (
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
-          <Button asChild size="sm">
+          {dueCount > 0 && (
+            <Button asChild size="sm">
+              <Link to={`/review/${deck.id}`}>
+                <Repeat />
+                Ôn {dueCount} từ
+              </Link>
+            </Button>
+          )}
+          <Button asChild size="sm" variant={dueCount > 0 ? 'outline' : 'default'}>
             <Link to={`/study/${deck.id}`}>Học flashcard</Link>
           </Button>
           <Button asChild size="sm" variant="outline" onMouseEnter={() => prefetchExercise(deck.id)}>

@@ -11,6 +11,18 @@ const schema = z.object({
   APP_PASSWORD: z.string().default(''),
   /** Comma-separated origins allowed to call the API from a browser. Empty = any origin. */
   CORS_ORIGIN: z.string().default(''),
+  /** Where "today" starts and ends for spaced repetition (IANA name). */
+  TIME_ZONE: z
+    .string()
+    .default('Asia/Ho_Chi_Minh')
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'TIME_ZONE must be an IANA time zone such as Asia/Ho_Chi_Minh'),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -27,4 +39,5 @@ module.exports = {
   gemini: { apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL },
   appPassword: env.APP_PASSWORD,
   corsOrigins: env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean),
+  timeZone: env.TIME_ZONE,
 };

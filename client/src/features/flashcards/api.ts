@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api-client'
 import { queryClient, useInvalidatingMutation } from '@/lib/query-client'
 import { deckKeys, fetchDeck } from '@/features/decks/api'
-import type { Flashcard, FlashcardInput, Id } from '@/types/api'
+import type { Flashcard, FlashcardInput, Id, ReviewCounts, ReviewItem, ReviewRateResult, ReviewRating } from '@/types/api'
 
 export const flashcardKeys = {
   byDeck: (deckId: Id | string) => ['flashcards', String(deckId)] as const,
@@ -31,3 +31,30 @@ export const useDeleteFlashcards = (deckId: Id | string) =>
     (ids: Id[]) => (ids.length === 1 ? api.delete(`/flashcards/${ids[0]}`) : api.post('/flashcards/bulk-delete', { ids })),
     () => [flashcardKeys.byDeck(deckId), deckKeys.all],
   )
+
+export const reviewKeys = {
+  // Nested under ['decks'] on purpose: anything that invalidates the deck list (adding, deleting
+  // or generating cards) also refreshes the due counts.
+  counts: [...deckKeys.all, 'review-counts'] as const,
+  queue: (deckId?: Id | string) => ['review-queue', deckId ? String(deckId) : 'all'] as const,
+}
+
+/** Cards due today, overall and per deck. One request shared by the dashboard and every deck card. */
+export const useReviewCounts = () => useQuery({ queryKey: reviewKeys.counts, queryFn: () => api.get<ReviewCounts>('/reviews/counts') })
+
+/** Study queue, fetched fresh each time a review session opens. */
+export const useReviewQueue = (deckId?: Id | string) =>
+  useQuery({
+    queryKey: reviewKeys.queue(deckId),
+    queryFn: () => api.get<ReviewItem[]>(deckId ? `/reviews/due?deck_id=${deckId}` : '/reviews/due'),
+    staleTime: 0,
+    gcTime: 0,
+  })
+
+export function useRateCard() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, rating }: { id: Id; rating: ReviewRating }) => api.post<ReviewRateResult>(`/reviews/${id}`, { rating }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: reviewKeys.counts }),
+  })
+}

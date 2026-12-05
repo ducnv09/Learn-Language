@@ -1,12 +1,49 @@
 import { Link } from 'react-router-dom'
-import { CloudUpload, Layers, ListChecks } from 'lucide-react'
+import { CalendarCheck, CloudUpload, Layers, ListChecks, Repeat } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/empty-state'
 import { ErrorAlert } from '@/components/common/error-alert'
 import { useDecks } from '@/features/decks/api'
 import { DeckCard } from '@/features/decks/components/deck-card'
+import { useReviewCounts } from '@/features/flashcards/api'
 import { useQuizzes } from '@/features/quizzes/api'
+
+/** "Hôm nay cần ôn: N từ" — opens a review of every card due today. */
+function DueToday() {
+  const counts = useReviewCounts()
+  const c = counts.data
+  if (counts.isPending) return <Skeleton className="h-28 rounded-2xl" />
+  if (!c) return <ErrorAlert error={counts.error} />
+
+  const parts = [c.due && `${c.due} từ đến hạn`, c.new && `${c.new} từ mới`, c.reviewed_today && `đã ôn ${c.reviewed_today} lượt hôm nay`].filter(Boolean)
+  return (
+    <section aria-label="Ôn tập hôm nay" className="flex flex-wrap items-center gap-5 rounded-2xl border bg-card p-6 shadow-xs sm:p-7">
+      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong" aria-hidden>
+        {c.total ? <Repeat className="size-5.5" /> : <CalendarCheck className="size-5.5" />}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <h2 className="text-2xl">
+          {c.total ? (
+            <>
+              Hôm nay cần ôn: <span className="text-brand-strong tabular-nums">{c.total.toLocaleString('vi-VN')}</span> từ
+            </>
+          ) : (
+            'Hôm nay bạn đã ôn xong'
+          )}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {parts.length ? parts.join(' · ') : 'Thêm bộ từ vựng để bắt đầu ôn tập theo lịch.'}
+        </p>
+      </div>
+      {c.total > 0 && (
+        <Button asChild size="lg">
+          <Link to="/review">Ôn ngay</Link>
+        </Button>
+      )}
+    </section>
+  )
+}
 
 export default function DashboardPage() {
   const decks = useDecks()
@@ -43,6 +80,8 @@ export default function DashboardPage() {
           </Button>
         </div>
       </section>
+
+      <DueToday />
 
       <section aria-label="Thống kê" className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
         {stats.map((s) => (

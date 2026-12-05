@@ -81,3 +81,84 @@ export interface GenerateQuizResponse {
   quizBank: QuizBank
   questions_count: number
 }
+
+/** FSRS card state: 0 new, 1 learning, 2 review, 3 relearning. */
+export type ReviewState = 0 | 1 | 2 | 3
+
+/** 1 Again (Quên), 2 Hard (Khó), 3 Good (Được), 4 Easy (Dễ). */
+export type ReviewRating = 1 | 2 | 3 | 4
+
+export interface CardSchedule {
+  due: string
+  state: ReviewState
+  reps: number
+  lapses: number
+  scheduled_days: number
+}
+
+/** A card in the study queue; `intervals` = seconds until it is due again after each rating. */
+export interface ReviewItem extends Flashcard {
+  review: CardSchedule | null
+  intervals: Record<ReviewRating, number>
+}
+
+export interface ReviewRateResult {
+  flashcard_id: Id
+  rating: ReviewRating
+  review: CardSchedule
+  /** The card comes back before today ends (learning steps), so it stays in the session. */
+  due_today: boolean
+  intervals: Record<ReviewRating, number>
+}
+
+export interface DeckDueCount {
+  deck_id: Id
+  due: number
+  new: number
+  total: number
+}
+
+export interface ReviewCounts {
+  /** Cards already learned that are due today. */
+  due: number
+  /** New cards available today (capped by `new_per_day`). */
+  new: number
+  total: number
+  reviewed_today: number
+  new_per_day: number
+  decks: DeckDueCount[]
+}
+
+export interface QuizAnswerRecord {
+  question_id: Id
+  /** Indexes into the question's original option order. */
+  selected: number[]
+  is_correct: boolean
+}
+
+export type QuizAttemptMode = 'all' | 'wrong'
+
+export interface QuizAttempt {
+  id: Id
+  quiz_bank_id: Id
+  mode: QuizAttemptMode
+  question_ids: Id[]
+  /** question id → option order shown (only when options are shuffled). */
+  option_orders: Record<string, number[]>
+  started_at: string
+  finished_at: string | null
+  answers: QuizAnswerRecord[]
+}
+
+export interface QuizProgress {
+  /** Unfinished attempt to resume, if any. */
+  attempt: QuizAttempt | null
+  /** question id → whether its latest answer was correct. */
+  last_results: Record<string, boolean>
+}
+
+export interface StartAttemptInput {
+  mode: QuizAttemptMode
+  shuffle_questions: boolean
+  shuffle_options: boolean
+}

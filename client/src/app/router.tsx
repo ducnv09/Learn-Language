@@ -9,6 +9,7 @@ const DashboardPage = lazy(() => import('@/features/dashboard/pages/dashboard-pa
 const DecksPage = lazy(() => import('@/features/decks/pages/decks-page'))
 const DeckCreatePage = lazy(() => import('@/features/decks/pages/deck-create-page'))
 const StudyPage = lazy(() => import('@/features/flashcards/pages/study-page'))
+const ReviewPage = lazy(() => import('@/features/flashcards/pages/review-page'))
 const ExercisePage = lazy(() => import('@/features/exercises/pages/exercise-page'))
 const QuizzesPage = lazy(() => import('@/features/quizzes/pages/quizzes-page'))
 const QuizCreatePage = lazy(() => import('@/features/quizzes/pages/quiz-create-page'))
@@ -36,6 +37,8 @@ export function AppRouter() {
           {/* old address, kept so bookmarks still work */}
           <Route path="upload" element={<Navigate to="/decks/create" replace />} />
           <Route path="study/:deckId" element={<StudyPage />} />
+          <Route path="review" element={<ReviewPage />} />
+          <Route path="review/:deckId" element={<ReviewPage />} />
           <Route path="exercise/:deckId" element={<ExercisePage />} />
           <Route path="quizzes" element={<QuizzesPage />} />
           <Route path="quizzes/create" element={<QuizCreatePage />} />
