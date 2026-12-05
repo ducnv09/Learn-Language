@@ -1,0 +1,49 @@
+# LearnLang — notes for Claude
+
+Personal app (single user, runs locally) for learning vocabulary and exam prep: upload documents → Gemini generates flashcard decks, exercises and multiple-choice quiz banks. UI copy is Vietnamese; code, comments and API errors are English.
+
+## Run & check
+
+```bash
+docker compose up -d                       # Postgres :5433 (postgres/123, db my_database), MinIO :9000
+npm --prefix server run dev                # API :3001 (needs server/.env, see .env.example)
+npm --prefix client run dev                # app :5173
+npm --prefix client run typecheck && npm --prefix client run lint
+npm --prefix server run lint && npm --prefix server test   # tests need no DB
+```
+
+CI (`.github/workflows/ci.yml`) runs exactly those checks plus `vite build` on push to main / PRs. Dev machine is Windows (Git Bash + PowerShell).
+
+## Layout
+
+- `server/src` — Express 5, CommonJS, zod, pg, MinIO, Gemini.
+  - `modules/<feature>/<name>.{routes,schema,controller,service,repository}.js`; mount new routers in `routes.js`.
+  - `core/` db (`transaction`, `insertMany`, startup `migrate`), errors, `validate` middleware; `infrastructure/` storage, document text extraction, Gemini client; `config/env.js` validates env.
+- `client/src` — React 19 + Vite + TypeScript, Tailwind v4, shadcn/ui (radix, "nova" preset), TanStack Query, React Router.
+  - `features/<feature>/{api.ts, components/, pages/}`; pages are default exports lazy-loaded in `app/router.tsx`.
+  - `components/ui` = shadcn (add with `npx shadcn@latest add <name>`), `components/common` = app building blocks, `types/api.ts` = API shapes.
+- `db/init.sql` — schema, only applied when the Postgres volume is first created.
+
+## Conventions
+
+- Server: controllers read `req.valid` (set by `validate({ params, body })`), services throw `HttpError`/`badRequest`/`orNotFound`, repositories hold all SQL and accept an optional `db` for transactions. No try/catch in controllers (Express 5 forwards rejections).
+- Client: server data only through a feature's `api.ts` hooks; mutations via `useInvalidatingMutation`; toasts with `sonner`; colors via theme tokens in `index.css` (`brand`, `brand-soft`, `brand-strong`, `brand-ink`, `success*`, `danger*`) — no raw hex in components; import with `@/`.
+- Keep the visual style ("warm editorial"): cream background, clay accent `#d97757`, Source Serif 4 headings, Inter body.
+
+## Gotchas
+
+- `pdf-parse` is v2: `new PDFParse({ data }).getText()`, not the old function call.
+- Multer gives filenames as latin1; `upload.service.js` re-decodes to UTF-8 (Vietnamese names).
+- Older databases lack `ON DELETE CASCADE` on `questions`, so quiz deletion removes questions explicitly.
+- `question_type` is always derived from `correct_answers.length`; never trust it from input.
+- Saving a quiz replaces all its questions (new ids each save).
+- Flashcard generation reads only the first 12,000 characters of a document; quiz generation 300,000.
+- Flashcard drag-and-drop order in the card manager is local only (not persisted).
+- shadcn files were adjusted: larger button/input sizes, `cn` imported from `@/lib/utils`. Re-adding a component with `--overwrite` loses that.
+- Quiz study keeps checked answers per question (`features/quizzes/use-quiz-session.ts`); going back must not force re-answering.
+
+## Planned next
+
+1. Spaced repetition (FSRS or SM-2) + persisted study progress, "due today" on the dashboard, quiz review-wrong-only and shuffling.
+2. Chunk long documents for AI generation instead of truncating.
+3. Drop MinIO (files are read once at generation time) and merge the two "create from document" flows.
