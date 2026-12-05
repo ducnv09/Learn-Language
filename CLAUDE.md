@@ -42,7 +42,9 @@ CI (`.github/workflows/ci.yml`) runs exactly those checks plus `vite build` on p
 - Avoid regexes like `/[0-9a-f]+$/` on large strings: they retry from every position (quadratic). `documents.js` scans by hand.
 - `APP_PASSWORD` (Bearer token) protects every `/api` route except `/health`; empty = disabled locally. The client shows a password dialog on any 401.
 - `question_type` is always derived from `correct_answers.length`; never trust it from input.
-- Saving a quiz replaces all its questions (new ids each save).
+- Saving a quiz replaces all its questions (new ids each save); their quiz answers cascade away.
+- Spaced repetition: `modules/reviews` keeps FSRS state per card (`ts-fsrs`) in `card_reviews` plus a review log; "today" follows `TIME_ZONE` (default Asia/Ho_Chi_Minh) and at most 20 new cards are introduced a day. Client review mode is `/review` and `/review/:deckId`.
+- Quiz progress: `modules/quiz-attempts` (mounted under `/quizzes`) stores attempts with their question/option order, grades answers on the server and keeps each question's latest result (used for "Chỉ ôn câu sai"); a reload resumes the open attempt.
 - Flashcard generation splits a document into ~12,000-character pieces at line breaks (max 20 per file), runs at most 3 AI calls at once and dedupes words; quiz generation sends one piece of up to 300,000 characters (splitting could separate a question from its answers).
 - Flashcard drag-and-drop order in the card manager is local only (not persisted).
 - shadcn files were adjusted: larger button/input sizes, `cn` imported from `@/lib/utils`. Re-adding a component with `--overwrite` loses that.
@@ -50,5 +52,5 @@ CI (`.github/workflows/ci.yml`) runs exactly those checks plus `vite build` on p
 
 ## Planned next
 
-1. Spaced repetition (FSRS or SM-2) + persisted study progress, "due today" on the dashboard, quiz review-wrong-only and shuffling.
-2. Merge the two "create from document" flows (deck and quiz).
+1. Merge the two "create from document" flows (deck and quiz).
+2. Optional fallback Gemini model when the main one stays overloaded (503).
